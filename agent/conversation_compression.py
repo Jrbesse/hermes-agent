@@ -4150,6 +4150,14 @@ def compress_context(
             compression_made_progress=commit.made_progress, compression_used_fallback=_compression_used_fallback,
             compression_feasibility_skip=_compression_feasibility_skip, task_id=task_id,
         )
+        # Bounded auto-handoff after repeated compression: writes a redacted packet (and optionally
+        # queues a platform handoff) when the bounded threshold crosses. Fail-open — never breaks compression.
+        try:
+            from agent.compression_handoff import maybe_trigger_compression_handoff
+
+            maybe_trigger_compression_handoff(agent, compressed, approx_tokens=approx_tokens)
+        except Exception as _handoff_err:
+            logger.debug("auto handoff-on-compression skipped: %s", _handoff_err)
         logger.info(
             "context compression done: session=%s messages=%d->%d rough_tokens=~%s awaiting_real_usage=true",
             agent.session_id or "none", _pre_msg_count, len(compressed), f"{_compressed_est:,}",

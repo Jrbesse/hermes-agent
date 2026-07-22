@@ -1342,6 +1342,18 @@ agent:
   # Set 0 to disable (default 5).
   # auto_recovery_cycles: 5
 
+  # Optionally write a bounded, redacted handoff packet after repeated context
+  # compression. mode "platform" additionally queues a durable handoff request
+  # to the configured gateway platform; this feature never rotates sessions
+  # directly while compression is in flight.
+  # auto_handoff_on_compression:
+  #   enabled: false
+  #   after_compressions: 2
+  #   max_auto_handoffs: 1
+  #   mode: packet
+  #   platform: ""
+  #   handoff_artifact_dir: handoffs
+
   # After the agent edits code without fresh passing verification, nudge it to
   # verify before finishing. Off by default (false). Set true to force it on
   # everywhere, or "auto" for the surface-aware mode: on for interactive
