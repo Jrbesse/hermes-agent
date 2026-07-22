@@ -114,6 +114,18 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # Hermes-level retries for API errors (connection drops, timeouts, 5xx) around the whole call; the
         # SDK also retries (max_retries=2). Set 1 for fast failover to fallbacks; raise for longer hiccups.
         "api_max_retries": 3,
+        # Opt-in packet generation after repeated compression. mode="packet"
+        # writes a redacted artifact under HERMES_HOME; mode="platform" also
+        # queues SessionDB.request_handoff() for the configured platform. This
+        # path never rotates sessions while compression is in flight.
+        "auto_handoff_on_compression": {
+            "enabled": False,
+            "after_compressions": 2,
+            "max_auto_handoffs": 1,
+            "mode": "packet",
+            "platform": "",
+            "handoff_artifact_dir": "handoffs",
+        },
         "codex_request_compression": True,  # zstd to official Codex; a bare-400 frame resends as JSON
         # Once api_max_retries AND the fallback chain are spent on a transient outage (5xx, 529, timeouts)
         # with nothing delivered yet, retry this many more cycles (15/30/60/60/60s, Retry-After up to 120s)
