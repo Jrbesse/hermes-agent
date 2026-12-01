@@ -95,6 +95,10 @@ export interface OAuthProviderStatus {
 
 export interface OAuthProvider {
   cli_command: string
+  /** What "I've signed in" confirms: `provider` (default) makes this card's provider the default;
+   *  `saved_model` keeps the provider/model `cli_command` saved itself (`hermes model` picks a
+   *  replacement for a discontinued login). */
+  completion?: 'provider' | 'saved_model'
   /** Shell command that clears an external provider's credentials, run in the
    *  embedded terminal. Null when Hermes doesn't know how to remove it. */
   disconnect_command?: null | string
