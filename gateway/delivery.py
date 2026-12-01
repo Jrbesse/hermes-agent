@@ -36,6 +36,54 @@ def _is_silence_narration(content: Optional[str]) -> bool:
     return bool(stripped) and len(stripped) <= 64 and bool(_SILENCE_NARRATION.match(stripped))
 
 
+# A bot that mentions *itself* as its handoff writes into the dark: every adapter drops
+# ``message.author == self`` at admission, so nobody is woken and the exchange ends with no error
+# anywhere in the logs. Bot-to-bot rooms generate this when a prompt says "tag the builder" inside
+# the builder's own turn, or when the model copies its own line out of its tag cheat-sheet. The
+# chokepoint below makes it visible and removes the bogus tag. See the self-tag note in the
+# multi-bot-discord reference.
+_MENTION_TOKEN = re.compile(r"<@!?(\d+)>")
+
+
+def _mention_ids(content: Optional[str]) -> set:
+    """Every numeric id mentioned in ``content`` via a ``<@id>`` / ``<@!id>`` token."""
+    return {m.group(1) for m in _MENTION_TOKEN.finditer(content or "")}
+
+
+def _mentions_only_self(content: Optional[str], self_id: str) -> bool:
+    """True when ``content`` carries at least one mention and every mention is the sender itself."""
+    ids = _mention_ids(content)
+    return bool(ids) and ids == {self_id}
+
+
+def _strip_self_mentions(content: str, self_id: str) -> str:
+    """Drop ``<@self_id>`` tokens (and the dangling separator a leading tag leaves behind)."""
+    out = re.sub(r"[ \t]*<@!?" + re.escape(self_id) + r">[ \t]*", " ", content)
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    return re.sub(r"^[ \t]*[—–-][ \t]*", "", out, flags=re.MULTILINE).strip()
+
+
+def _adapter_self_id(adapter: Any) -> Optional[str]:
+    """Best-effort numeric id of the account ``adapter`` posts as, or None when unknowable.
+
+    Duck-typed on purpose: the base adapter contract does not require an identity, and a platform
+    that cannot answer simply skips the self-mention check.
+    """
+    if adapter is None:
+        return None
+    for attr in ("self_id", "bot_user_id", "own_user_id"):
+        value = getattr(adapter, attr, None)
+        if isinstance(value, (int, str)) and str(value).isdigit():
+            return str(value)
+    for owner in (adapter, getattr(adapter, "_client", None), getattr(adapter, "client", None),
+                  getattr(adapter, "bot", None)):
+        user = getattr(owner, "user", None) or owner
+        value = getattr(user, "id", None)
+        if isinstance(value, (int, str)) and str(value).isdigit():
+            return str(value)
+    return None
+
+
 class PartialDeliveryError(RuntimeError):
     """A split send failed after earlier chunks were delivered (``raw_response["partial_overflow"]``).
     Callers must not fall back to re-sending the whole payload: the recipient already has the head."""
@@ -331,6 +379,25 @@ class DeliveryRouter:
             logger.warning("Dropped silence-narration outbound to %s (chat=%s, %d chars)",
                            target.platform.value, target.chat_id, len(content))
             return {"success": True, "filtered": "silence_narration", "delivered": False}
+
+        # Self-mention guard: a bot that tags only itself wakes nobody — adapters drop their own
+        # messages at admission — so the bot-to-bot chain ends with no error on any side. Log it
+        # (the transcript is the only place this is otherwise invisible) and drop the bogus tag so
+        # the room reads a plain statement instead of one bot addressing itself.
+        self_id = _adapter_self_id(adapter)
+        if self_id and _mentions_only_self(content, self_id):
+            stripped = _strip_self_mentions(content, self_id)
+            logger.warning(
+                "Self-mention handoff outbound to %s (chat=%s): sender tagged only itself (<@%s>), "
+                "so nobody is woken and the exchange ends here. %s Body: %r",
+                target.platform.value, target.chat_id, self_id,
+                "Dropped — the tag was all there was." if not stripped
+                else "Delivered without the self-mention.",
+                content[:120],
+            )
+            if not stripped:
+                return {"success": True, "filtered": "self_mention_only", "delivered": False}
+            content = stripped
 
         send_metadata = dict(metadata or {})
         home = self.config.get_home_channel(target.platform) if transport.is_relay else None
