@@ -21,7 +21,8 @@ from fastapi import APIRouter, HTTPException, Request
 from hermes_cli.auth_constants import _codex_err
 from hermes_cli.web_deps import LateState, late
 from hermes_cli.web_server_oauth import (
-    _external_process_cli_command, _oauth_profile_name, _oauth_sessions, _oauth_sessions_lock, _truncate_token,
+    _external_process_cli_command, _oauth_profile_name, _oauth_sessions, _oauth_sessions_lock, _scoped_card,
+    _truncate_token,
 )
 from hermes_cli.web_models import OAuthSubmitBody
 from hermes_cli.web_routers._common import config_scoped_to_thread, scoped_to_thread
@@ -694,17 +695,6 @@ def _build_oauth_catalog() -> list[dict[str, Any]]:
     except Exception:
         pass
     return rows
-
-
-def _scoped_card(entry: dict[str, Any]) -> dict[str, Any]:
-    """A curated card in the request's profile scope: a discontinued login's command is its remedy,
-    ``hermes [-p <profile> ]model``, which must change THIS profile's model, not the sticky one."""
-    from agent.turn_failure_copy import discontinued_login_remedy, oauth_relogin_command
-
-    card = dict(entry)
-    if discontinued_login_remedy(card["id"]):
-        card["cli_command"] = oauth_relogin_command(card["id"])
-    return card
 
 
 def _profile_account_row(d) -> Optional[dict[str, Any]]:
