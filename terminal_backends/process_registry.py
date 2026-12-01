@@ -62,8 +62,8 @@ MAX_PROCESSES = 64              # max tracked processes (LRU pruning)
 # WATCH_MIN_INTERVAL_SECONDS; a match inside the cooldown is dropped and counts as one
 # strike per window; WATCH_STRIKE_LIMIT consecutive strike windows permanently disable
 # watching and fall back to notify_on_complete semantics.
-WATCH_MIN_INTERVAL_SECONDS = 15
-WATCH_STRIKE_LIMIT = 3
+WATCH_MIN_INTERVAL_SECONDS = 120   # local: was 15 — a 30s-cadence build log cost a full agent turn every match
+WATCH_STRIKE_LIMIT = 2
 # Lifetime cap, independent of strikes: a pattern recurring just above the cooldown never
 # strikes yet forces a full-context agent turn each time; watch_patterns is "ONLY for
 # rare one-shot signals", so after this many deliveries fall back to notify_on_complete.
@@ -74,7 +74,7 @@ WATCH_STRIKE_LIMIT = 3
 # watch_patterns is documented as "ONLY for rare one-shot mid-process signals", so once a session has
 # delivered this many matches over its whole life we disable it and fall back to notify_on_complete, same as
 # the strike-limit path.
-WATCH_LIFETIME_MAX_HITS = 8
+WATCH_LIFETIME_MAX_HITS = 3      # local: was 8
 # Heartbeat: an opt-in periodic "still running, here is the output since last time" event for
 # long bounded jobs (merge trains, full test suites, deploys). Unlike watch patterns it is
 # time-driven, so it is bounded by construction (≤ 3600/HEARTBEAT_MIN_SECONDS events per hour
