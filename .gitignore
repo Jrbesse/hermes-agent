@@ -342,3 +342,6 @@ infografico/
 /pm/.lock.json.lock
 
 apps/desktop/.dist-build*
+
+# Test harness venv (local-handoff fork)
+.test-venv/
